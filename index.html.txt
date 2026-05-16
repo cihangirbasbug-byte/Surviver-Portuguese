@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portekizce Öğrenme Programı</title>
+    <style>
+        body { font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background-color: #f0f2f5; margin: 0; padding: 20px; box-sizing: border-box; }
+        .progress-bar-container { width: 320px; background: #ddd; border-radius: 10px; margin-bottom: 10px; height: 8px; }
+        .progress-bar { height: 8px; background: #2ed573; border-radius: 10px; transition: width 0.4s ease; }
+        .progress-text { font-size: 13px; color: #65676b; margin-bottom: 8px; }
+        .category-label { font-size: 12px; font-weight: bold; color: #fff; background: #1877f2; border-radius: 20px; padding: 4px 14px; margin-bottom: 10px; letter-spacing: 0.5px; }
+        .card-container { position: relative; width: 320px; height: 420px; perspective: 1000px; }
+        .card { width: 100%; height: 100%; background: white; border-radius: 20px; box-shadow: 0 10px 20px rgba(0,0,0,0.15); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 20px; box-sizing: border-box; transition: transform 0.3s ease; user-select: none; cursor: grab; }
+        .card img { width: 100%; height: 170px; object-fit: cover; border-radius: 15px; }
+        .word-pt { font-size: 20px; font-weight: bold; color: #1a1a1a; text-align: center; margin: 10px 0; line-height: 1.4; }
+        .options-container { display: flex; width: 100%; justify-content: space-between; margin-top: auto; }
+        .option { width: 45%; padding: 12px; background: #e4e6eb; text-align: center; border-radius: 10px; font-weight: bold; font-size: 13px; line-height: 1.3; }
+        .option.left { border-left: 5px solid #ff4757; }
+        .option.right { border-right: 5px solid #2ed573; }
+        .info { margin-top: 15px; color: #65676b; font-size: 13px; text-align: center; }
+        .score { margin-top: 8px; font-size: 14px; color: #333; }
+        .sound-btn { background: none; border: none; font-size: 22px; cursor: pointer; margin-bottom: 4px; }
+        .result-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.45); align-items: center; justify-content: center; z-index: 999; }
+        .result-box { background: white; border-radius: 20px; padding: 36px 28px; text-align: center; font-size: 32px; box-shadow: 0 8px 32px rgba(0,0,0,0.18); }
+        .result-box.correct { border-top: 8px solid #2ed573; }
+        .result-box.wrong { border-top: 8px solid #ff4757; }
+        .result-box .sub { font-size: 16px; color: #555; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="progress-text" id="progressText">1 / 100</div>
+<div class="progress-bar-container">
+    <div class="progress-bar" id="progressBar" style="width:1%"></div>
+</div>
+<div class="category-label" id="categoryLabel">Kategori</div>
+
+<div class="card-container">
+    <div class="card" id="card">
+        <button class="sound-btn" onclick="speakCurrent()">🔊</button>
+        <div class="word-pt" id="wordPt">Yükleniyor...</div>
+        <img id="cardImg" src="https://picsum.photos/300/170?random=1" alt="Görsel">
+        <div class="options-container">
+            <div class="option left" id="optLeft">Sol Seçenek</div>
+            <div class="option right" id="optRight">Sağ Seçenek</div>
+        </div>
+    </div>
+</div>
+
+<div class="info">⬅️ Sola Kaydır (Sol Seçenek) &nbsp;|&nbsp; Sağa Kaydır (Sağ Seçenek) ➡️</div>
+<div class="score" id="scoreText">✅ Doğru: 0 &nbsp;|&nbsp; ❌ Yanlış: 0</div>
+
+<!-- Sonuç Overlay -->
+<div class="result-overlay" id="resultOverlay">
+    <div class="result-box" id="resultBox">
+        <div id="resultIcon"></div>
+        <div class="sub" id="resultSub"></div>
+    </div>
+</div>
+
+<script>
+const data = [
+    // BÖLÜM 1: SELAMLAŞMA VE TEMEL İLETİŞİM (1-15)
+    { pt: "Olá.", tr: "Merhaba", alt: "Günaydın", correctPos: "left", cat: "🌟 Selamlaşma" },
+    { pt: "Bom dia.", tr: "Günaydın", alt: "İyi geceler", correctPos: "left", cat: "🌟 Selamlaşma" },
+    { pt: "Boa tarde.", tr: "İyi öğleden sonra", alt: "İyi sabahlar", correctPos: "left", cat: "🌟 Selamlaşma" },
+    { pt: "Adeus.", tr: "Hoşça kal", alt: "Merhaba", correctPos: "left", cat: "🌟 Selamlaşma" },
+    { pt: "Até amanhã.", tr: "Yarın görüşürüz", alt: "Az sonra görüşürüz", correctPos: "left", cat: "🌟 Selamlaşma" },
+    { pt: "Como estás?", tr: "Nasılsın?", alt: "Adın ne?", correctPos: "left", cat: "🌟 Selamlaşma" },
+    { pt: "Estou bem.", tr: "İyiyim", alt: "Üzgünüm", correctPos: "left", cat: "🌟 Selamlaşma" },
+    { pt: "E tu?", tr: "Ya sen?", alt: "Ya o?", correctPos: "left", cat: "🌟 Selamlaşma" },
+    { pt: "Obrigada.", tr: "Teşekkürler", alt: "Özür dilerim", correctPos: "left", cat: "🌟 Selamlaşma" },
+    { pt: "De nada.", tr: "Rica ederim", alt: "Sorun değil", correctPos: "left", cat: "🌟 Selamlaşma" },
+    { pt: "Desculpa.", tr: "Özür dilerim", alt: "Teşekkürler", correctPos: "right", cat: "🌟 Selamlaşma" },
+    { pt: "Não faz mal.", tr: "Sorun değil", alt: "Yanlış", correctPos: "right", cat: "🌟 Selamlaşma" },
+    { pt: "Prazer em conhecer-te.", tr: "Tanıştığıma memnun oldum", alt: "Hoşça kal", correctPos: "right", cat: "🌟 Selamlaşma" },
+    { pt: "Eu sou Sidelya.", tr: "Ben Sidelya'yım", alt: "Ben öğrenciyim", correctPos: "right", cat: "🌟 Selamlaşma" },
+    { pt: "Sou da Turquia.", tr: "Türkiye'denim", alt: "Portekiz'denim", correctPos: "right", cat: "🌟 Selamlaşma" },
+
+    // BÖLÜM 2: SINIF İÇİ TEMEL CÜMLELER (16-40)
+    { pt: "Não entendo.", tr: "Anlamıyorum", alt: "Biliyorum", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Pode repetir, por favor?", tr: "Tekrar eder misiniz?", alt: "Daha yavaş lütfen", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Mais devagar, por favor.", tr: "Daha yavaş lütfen", alt: "Tekrar eder misiniz?", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "O que significa isto?", tr: "Bu ne demek?", alt: "Bu nedir?", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Preciso de ajuda.", tr: "Yardıma ihtiyacım var", alt: "Hazırım", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Posso ir à casa de banho?", tr: "Tuvalete gidebilir miyim?", alt: "Su içebilir miyim?", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "Posso beber água?", tr: "Su içebilir miyim?", alt: "Çıkabilir miyim?", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Onde está o meu livro?", tr: "Kitabım nerede?", alt: "Defterim nerede?", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Onde está o meu caderno?", tr: "Defterim nerede?", alt: "Kitabım nerede?", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "Não percebi a tarefa.", tr: "Görevi anlamadım", alt: "Bitirdim", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Posso começar?", tr: "Başlayabilir miyim?", alt: "Çıkabilir miyim?", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "Terminei.", tr: "Bitirdim", alt: "Başladım", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "Não tenho lápis.", tr: "Kalemim yok", alt: "Kitabım yok", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Posso pedir emprestado?", tr: "Ödünç alabilir miyim?", alt: "Başlayabilir miyim?", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "Está correto?", tr: "Doğru mu?", alt: "Hazır mı?", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "Não está correto.", tr: "Doğru değil", alt: "Yanlış değil", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Posso sair?", tr: "Çıkabilir miyim?", alt: "Girebilir miyim?", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "Posso entrar?", tr: "Girebilir miyim?", alt: "Çıkabilir miyim?", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Estou pronta.", tr: "Hazırım", alt: "Bitirdim", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "Não estou pronta.", tr: "Hazır değilim", alt: "Anlamıyorum", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Estou cansada.", tr: "Yoruldum", alt: "Mutluyum", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "Está difícil.", tr: "Zor", alt: "Kolay", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Está fácil.", tr: "Kolay", alt: "Zor", correctPos: "right", cat: "📚 Sınıf İçi" },
+    { pt: "Posso tentar?", tr: "Deneyebilir miyim?", alt: "Başlayabilir miyim?", correctPos: "left", cat: "📚 Sınıf İçi" },
+    { pt: "Preciso de mais tempo.", tr: "Daha fazla zamana ihtiyacım var", alt: "Yardıma ihtiyacım var", correctPos: "right", cat: "📚 Sınıf İçi" },
+
+    // BÖLÜM 3: ARKADAŞLIK VE TENEFFÜS (41-70)
+    { pt: "Qual é o teu nome?", tr: "Adın ne?", alt: "Kaç yaşındasın?", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "O meu nome é Sidelya.", tr: "Benim adım Sidelya", alt: "Türkiye'denim", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Queres brincar?", tr: "Oynamak ister misin?", alt: "Konuşmak ister misin?", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Vamos brincar.", tr: "Hadi oynayalım", alt: "Hadi konuşalım", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Posso brincar contigo?", tr: "Seninle oynayabilir miyim?", alt: "Seninle kalabilir miyim?", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "És meu amigo?", tr: "Arkadaşım olur musun?", alt: "İyisin mi?", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Onde é o recreio?", tr: "Teneffüs alanı nerede?", alt: "Tuvalat nerede?", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Gosto disto.", tr: "Bunu seviyorum", alt: "Bunu istemiyorum", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Não gosto disto.", tr: "Bunu sevmiyorum", alt: "Bunu seviyorum", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Vamos jogar?", tr: "Oyun oynayalım mı?", alt: "Hadi konuşalım mı?", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Posso sentar aqui?", tr: "Buraya oturabilir miyim?", alt: "Buraya girebilir miyim?", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Está livre?", tr: "Boş mu?", alt: "Hazır mı?", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Posso ficar contigo?", tr: "Seninle kalabilir miyim?", alt: "Seninle oynayabilir miyim?", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Estou sozinha.", tr: "Yalnızım", alt: "Mutluyum", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Tens amigos?", tr: "Arkadaşların var mı?", alt: "Adın ne?", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Queres ser meu amigo?", tr: "Arkadaşım olmak ister misin?", alt: "Oynamak ister misin?", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Vamos conversar.", tr: "Konuşalım", alt: "Hadi oynayalım", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Gosto de desenhar.", tr: "Resim yapmayı severim", alt: "Müzik severim", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Gosto de jogar futebol.", tr: "Futbol oynamayı severim", alt: "Resim yapmayı severim", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Eu gosto de música.", tr: "Müzik severim", alt: "Futbol severim", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "És simpático/a.", tr: "Sen iyisin", alt: "Sen yorgunsun", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Não percebo.", tr: "Anlamıyorum", alt: "Biliyorum", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Está tudo bem.", tr: "Her şey iyi", alt: "Her şey zor", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Estou feliz.", tr: "Mutluyum", alt: "Üzgünüm", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Estou triste.", tr: "Üzgünüm", alt: "Mutluyum", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Tenho medo.", tr: "Korkuyorum", alt: "Yoruldum", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Não quero isso.", tr: "Bunu istemiyorum", alt: "Bunu sevmiyorum", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Quero isto.", tr: "Bunu istiyorum", alt: "Bunu seviyorum", correctPos: "left", cat: "🤝 Arkadaşlık" },
+    { pt: "Vamos juntos.", tr: "Beraber gidelim", alt: "Hadi oynayalım", correctPos: "right", cat: "🤝 Arkadaşlık" },
+    { pt: "Até já.", tr: "Az sonra görüşürüz", alt: "Yarın görüşürüz", correctPos: "left", cat: "🤝 Arkadaşlık" },
+
+    // BÖLÜM 4: ÖĞRETMEN VE OKUL DÜZENİ (71-100)
+    { pt: "Bom dia, professor/a.", tr: "Günaydın öğretmen", alt: "İyi öğleden sonra öğretmen", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Posso perguntar?", tr: "Soru sorabilir miyim?", alt: "Cevap verebilir miyim?", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Não entendi a explicação.", tr: "Açıklamayı anlamadım", alt: "Görevi anlamadım", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Pode ajudar-me?", tr: "Yardım eder misiniz?", alt: "Tekrar eder misiniz?", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Posso ir ao quadro?", tr: "Tahtaya gidebilir miyim?", alt: "Tuvalete gidebilir miyim?", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Posso responder?", tr: "Cevap verebilir miyim?", alt: "Soru sorabilir miyim?", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Não sei.", tr: "Bilmiyorum", alt: "Biliyorum", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Eu sei.", tr: "Biliyorum", alt: "Bilmiyorum", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Vou tentar.", tr: "Deneyeceğim", alt: "Bitireceğim", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Está correto?", tr: "Doğru mu?", alt: "Bitti mi?", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "O que é isto?", tr: "Bu nedir?", alt: "Bu ne demek?", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Como se diz isto em português?", tr: "Bu Portekizce nasıl denir?", alt: "Bu ne demek?", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Posso escrever?", tr: "Yazabilir miyim?", alt: "Okuyabilir miyim?", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Posso ler?", tr: "Okuyabilir miyim?", alt: "Yazabilir miyim?", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Não consigo ver.", tr: "Göremiyorum", alt: "Duymuyorum", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Não consigo ouvir.", tr: "Duymuyorum", alt: "Göremiyorum", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Repete, por favor.", tr: "Tekrar et lütfen", alt: "Daha yavaş lütfen", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Mais uma vez.", tr: "Bir kez daha", alt: "Bir dakika", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Está claro.", tr: "Açık / Anlaşıldı", alt: "Net değil", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Não está claro.", tr: "Net değil", alt: "Açık / Anlaşıldı", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Posso trabalhar com alguém?", tr: "Biriyle çalışabilir miyim?", alt: "Yalnız çalışabilir miyim?", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Fiz o meu trabalho.", tr: "Ödevimi yaptım", alt: "Ödevimi unutdum", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Falta-me isto.", tr: "Bu eksik", alt: "Bitirdim", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Esqueci-me.", tr: "Unuttum", alt: "Bitirdim", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Posso ir embora?", tr: "Gidebilir miyim?", alt: "Çıkabilir miyim?", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "A aula acabou?", tr: "Ders bitti mi?", alt: "Teneffüs bitti mi?", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Que página?", tr: "Hangi sayfa?", alt: "Hangi konu?", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Qual é o dever de casa?", tr: "Ödev nedir?", alt: "Konu nedir?", correctPos: "left", cat: "🏫 Okul Düzeni" },
+    { pt: "Posso sair mais cedo?", tr: "Erken çıkabilir miyim?", alt: "Geç çıkabilir miyim?", correctPos: "right", cat: "🏫 Okul Düzeni" },
+    { pt: "Até amanhã, professor/a.", tr: "Yarın görüşürüz öğretmen", alt: "Hoşça kalın öğretmen", correctPos: "left", cat: "🏫 Okul Düzeni" }
+];
+
+let currentIndex = 0;
+let correctCount = 0;
+let wrongCount = 0;
+
+const card = document.getElementById('card');
+const wordPt = document.getElementById('wordPt');
+const optLeft = document.getElementById('optLeft');
+const optRight = document.getElementById('optRight');
+const cardImg = document.getElementById('cardImg');
+const progressBar = document.getElementById('progressBar');
+const progressText = document.getElementById('progressText');
+const categoryLabel = document.getElementById('categoryLabel');
+const scoreText = document.getElementById('scoreText');
+const resultOverlay = document.getElementById('resultOverlay');
+const resultBox = document.getElementById('resultBox');
+const resultIcon = document.getElementById('resultIcon');
+const resultSub = document.getElementById('resultSub');
+
+function loadCard() {
+    if (currentIndex >= data.length) {
+        wordPt.innerHTML = "🎉 Tebrikler!<br>Tüm 100 kelime bitti!";
+        cardImg.src = "https://picsum.photos/300/170?blur=2";
+        optLeft.style.display = 'none';
+        optRight.style.display = 'none';
+        categoryLabel.innerText = "Bölüm Tamamlandı!";
+        return;
+    }
+
+    const d = data[currentIndex];
+    wordPt.innerText = d.pt;
+    cardImg.src = `https://picsum.photos/300/170?random=${currentIndex + 10}`;
+    categoryLabel.innerText = d.cat;
+
+    if (d.correctPos === "left") {
+        optLeft.innerText = d.tr;
+        optRight.innerText = d.alt;
+    } else {
+        optLeft.innerText = d.alt;
+        optRight.innerText = d.tr;
+    }
+
+    const pct = Math.max(1, Math.round((currentIndex / data.length) * 100));
+    progressBar.style.width = pct + "%";
+    progressText.innerText = (currentIndex + 1) + " / " + data.length;
+    scoreText.innerText = "✅ Doğru: " + correctCount + "   |   ❌ Yanlış: " + wrongCount;
+
+    speak(d.pt);
+}
+
+function speak(text) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'pt-PT';
+    window.speechSynthesis.speak(utterance);
+}
+
+function speakCurrent() {
+    if (currentIndex < data.length) speak(data[currentIndex].pt);
+}
+
+function showResult(isCorrect) {
+    resultBox.className = "result-box " + (isCorrect ? "correct" : "wrong");
+    resultIcon.innerText = isCorrect ? "✅ Doğru!" : "❌ Yanlış!";
+    resultSub.innerText = isCorrect ? "Harika, devam et!" : "Doğru: " + data[currentIndex].tr;
+    resultOverlay.style.display = "flex";
+    setTimeout(() => {
+        resultOverlay.style.display = "none";
+        currentIndex++;
+        card.style.transform = "translateX(0) rotate(0)";
+        loadCard();
+    }, 900);
+}
+
+let startX = 0;
+card.addEventListener('mousedown', (e) => startX = e.clientX);
+card.addEventListener('mouseup', (e) => handleSwipe(e.clientX - startX));
+card.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; }, { passive: true });
+card.addEventListener('touchend', (e) => handleSwipe(e.changedTouches[0].clientX - startX));
+
+function handleSwipe(deltaX) {
+    if (Math.abs(deltaX) < 50 || currentIndex >= data.length) return;
+    const d = data[currentIndex];
+    let userChoice, isCorrect;
+
+    if (deltaX < 0) {
+        card.style.transform = "translateX(-150px) rotate(-10deg)";
+        userChoice = "left";
+    } else {
+        card.style.transform = "translateX(150px) rotate(10deg)";
+        userChoice = "right";
+    }
+
+    isCorrect = (userChoice === d.correctPos);
+    if (isCorrect) correctCount++; else wrongCount++;
+
+    setTimeout(() => showResult(isCorrect), 200);
+}
+
+loadCard();
+</script>
+
+</body>
+</html>
